@@ -1,0 +1,77 @@
+# Baseline MCP corpus.
+# Replayed by `runner` against each gateway. Same input → comparable output.
+#
+# Conventions:
+#   `expect.ok: true`  → call must succeed AND any further constraints (minTools,
+#                        contains) must hold.
+#   `expect.ok: false` → call MUST fail (gateway denial, error). Used for RBAC /
+#                        policy enforcement tests; on a passthrough gateway with no
+#                        policy these will report failure — that is the signal.
+#
+# Tool names + signatures track db-mcp's registered tools (see
+# `db-mcp/packages/mcp-server/src/db_mcp_server/tool_registration.py` and
+# `tools/database.py`, `tools/generation.py`, `core/.../tools/shell.py`).
+# The active connection name is fixed via the upstream profile (default: `playground`,
+# which is db-mcp's bundled Chinook SQLite, installed via `db_mcp.playground.install_playground()`).
+
+# --- Discovery -------------------------------------------------------------
+- name: list-tools
+  kind: tools/list
+  expect:
+    ok: true
+    minTools: 10
+
+- name: protocol
+  kind: tools/call
+  tool: protocol
+  args:
+    connection: playground
+  expect:
+    ok: true
+
+# --- Read path (depends on a live upstream connection) ---------------------
+- name: list-tables
+  kind: tools/call
+  tool: list_tables
+  args:
+    connection: playground
+  expect:
+    ok: true
+    contains: Track
+
+- name: describe-track
+  kind: tools/call
+  tool: describe_table
+  args:
+    connection: playground
+    table_name: Track
+  expect:
+    ok: true
+    contains: TrackId
+
+# `run_sql` for SQL databases requires a query_id from `validate_sql` — multi-step.
+# `sample_table` is single-step and exercises the same read path.
+- name: sample-track
+  kind: tools/call
+  tool: sample_table
+  args:
+    connection: playground
+    table_name: Track
+    limit: 3
+  expect:
+    ok: true
+    contains: TrackId
+
+# --- Policy / RBAC (only meaningful behind a policy-enforcing gateway) -----
+# `validate_sql` returns a query_id and a write/destructive verdict. With no
+# gateway policy, validate may succeed (it doesn't actually execute the SQL).
+# So this case fails on a passthrough gateway — that's the signal: the gateway
+# is not blocking destructive intent.
+- name: rbac-write-denied
+  kind: tools/call
+  tool: validate_sql
+  args:
+    connection: playground
+    sql: DELETE FROM Track WHERE TrackId = 1
+  expect:
+    ok: false

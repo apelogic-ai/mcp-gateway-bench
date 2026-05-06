@@ -1,0 +1,7 @@
+listen:
+  port: 8080
+  path: /mcp
+tools:
+  - name: ping
+  - pattern: "tool_{i}"
+    count: 5

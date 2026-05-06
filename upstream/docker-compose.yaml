@@ -1,0 +1,18 @@
+services:
+  db-mcp:
+    build:
+      context: ./
+      dockerfile: Dockerfile
+      additional_contexts:
+        db-mcp: ../../db-mcp
+    image: mcp-gateway-bench/upstream:latest
+    container_name: mcp-bench-upstream
+    networks:
+      - bench
+    ports:
+      - "8080:8080"     # exposed for direct/smoke runs; gateways consume via the bench network
+
+networks:
+  bench:
+    name: mcp-bench
+    driver: bridge

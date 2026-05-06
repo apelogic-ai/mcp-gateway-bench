@@ -1,0 +1,23 @@
+# Obot helm values for the bench harness.
+# - Embedded DB (dev-only) so the chart works on a fresh kind cluster
+#   without provisioning Postgres.
+# - Authentication disabled so the runner can hit /mcp-connect/<id> without
+#   a browser-mediated OAuth dance. Source: pkg/api/authn/noauth.go injects
+#   every request as `nobody` with RoleOwner|RoleAuditor.
+# - ClusterIP service; we reach it via `kubectl port-forward`.
+image:
+  tag: "v0.20.3"
+replicaCount: 1
+service:
+  type: ClusterIP
+  port: 80
+dev:
+  useEmbeddedDb: true
+config:
+  OBOT_SERVER_ENABLE_AUTHENTICATION: false
+  OBOT_SERVER_HOSTNAME: "http://localhost:8084"
+  OBOT_SERVER_DISABLE_UPDATE_CHECK: "true"
+  OBOT_SERVER_AUDIT_LOGS_MODE: "off"
+persistence:
+  enabled: true
+  size: 4Gi

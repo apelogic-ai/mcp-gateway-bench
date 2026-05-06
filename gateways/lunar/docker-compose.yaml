@@ -1,0 +1,31 @@
+# Lunar MCPX profile.
+# Joins the shared mcp-bench network so it can reach the upstream
+# (`db-mcp:8080`). Listens on container :9000, exposed to host as :8082.
+#
+# Image: GAR-only (no Docker Hub / GHCR mirror). Pinned to v0.2.17-66354a7
+# — the version locked in the upstream e2e suite.
+services:
+  lunar:
+    image: us-central1-docker.pkg.dev/prj-common-442813/mcpx/mcpx:v0.2.17-66354a7
+    container_name: mcp-bench-lunar
+    networks:
+      bench:
+        aliases: [lunar]
+    ports:
+      - "8082:9000"
+    environment:
+      AUTH_KEY: bench-lunar-key-not-for-prod
+      APP_CONFIG_PATH: /config/app.yaml
+      SERVERS_CONFIG_PATH: /config/mcp.json
+      ENABLE_AUDIT_LOG: "true"
+      # AUDIT_LOG_DIR left at default ($cwd/audit-logs) — the mcpx process
+      # runs as user `lunar` and only its own working dir is writable.
+      # Inspect via: docker exec mcp-bench-lunar sh -c 'ls audit-logs && cat audit-logs/*.jsonl'
+      LOG_LEVEL: info
+    volumes:
+      - ./config:/config:ro
+
+networks:
+  bench:
+    name: mcp-bench
+    external: true

@@ -1,0 +1,32 @@
+# A representative fake-mcp config — exercises every behavior.
+listen:
+  port: 8080      # in-container; the docker-compose maps host :9090 → :8080
+  path: /mcp
+
+auth:
+  kind: bearer
+  token: bench-fake-token
+
+tools:
+  # 50 fast read-only tools with realistic-ish lognormal latency.
+  - pattern: "ro_tool_{i}"
+    count: 50
+    latency: { kind: lognormal, p50: 20, p95: 200 }
+    behavior: { kind: echo }
+
+  # A predictably slow tool — for cancellation / timeout testing.
+  - name: slow
+    latency: { kind: fixed, ms: 5000 }
+    behavior: { kind: echo }
+
+  # 30%-failure tool — exercises gateway error surfacing / retry behavior.
+  - name: flaky
+    behavior: { kind: fail, rate: 0.3, code: -32603, message: "simulated upstream failure" }
+
+  # 1MB response — exercises streamable-HTTP body handling.
+  - name: big
+    behavior: { kind: fixed_text, bytes: 1048576 }
+
+  # Always-fails tool — used as the policy / error-handling reference case.
+  - name: always_fail
+    behavior: { kind: fail, rate: 1, code: -32601, message: "method not allowed" }

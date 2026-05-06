@@ -1,0 +1,27 @@
+# Run the fake MCP server alongside the bench's shared docker network so any
+# gateway profile can be pointed at it instead of (or in addition to) db-mcp.
+#
+# Usage:
+#   docker compose -f fake-mcp/docker-compose.yaml up -d
+#   # gateway config can now reference http://fake-mcp:8080/mcp
+services:
+  fake-mcp:
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    image: mcp-gateway-bench/fake-mcp:latest
+    container_name: mcp-bench-fake
+    networks:
+      bench:
+        aliases: [fake-mcp]
+    ports:
+      - "9090:8080"
+    environment:
+      CONFIG_PATH: /etc/fake-mcp/config.yaml
+    volumes:
+      - ./examples/sample.yaml:/etc/fake-mcp/config.yaml:ro
+
+networks:
+  bench:
+    name: mcp-bench
+    external: true

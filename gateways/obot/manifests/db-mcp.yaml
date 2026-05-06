@@ -1,0 +1,87 @@
+# db-mcp upstream inside the kind cluster, in the `bench` namespace.
+# The image is loaded into the cluster by `kind load docker-image
+# mcp-gateway-bench/upstream:latest --name mcp-bench-obot` ahead of `kubectl
+# apply`. imagePullPolicy: Never keeps the kubelet from trying to fetch
+# from a registry the image isn't published to.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bench
+  labels:
+    name: bench
+---
+# Obot's chart installs `obot-mcp/mcp-egress-restrictions` which blocks egress
+# to all RFC1918 ranges. The bench needs nanobot pods (in `obot-mcp`) to reach
+# db-mcp (in `bench`) — this supplemental policy reopens just that hop.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mcp-to-bench
+  namespace: obot-mcp
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: bench
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-mcp
+  namespace: bench
+  labels:
+    app: db-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-mcp
+  template:
+    metadata:
+      labels:
+        app: db-mcp
+    spec:
+      containers:
+        - name: db-mcp
+          image: mcp-gateway-bench/upstream:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+              name: mcp
+          env:
+            - name: CONNECTION_NAME
+              value: playground
+            - name: MCP_TRANSPORT
+              value: http
+            - name: MCP_HOST
+              value: 0.0.0.0
+            - name: MCP_PORT
+              value: "8080"
+            - name: MCP_PATH
+              value: /mcp
+          # GET /mcp returns 406 (MCP transport rejects non-POST). TCP probe is fine here.
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 3
+            failureThreshold: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-mcp
+  namespace: bench
+spec:
+  selector:
+    app: db-mcp
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: mcp

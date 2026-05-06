@@ -1,0 +1,39 @@
+# Shared Ory Hydra OIDC issuer for the bench.
+# Issues JWT access tokens (NOT opaque) so any gateway with native JWKS validation
+# can verify them without per-issuer code. JWKS exposed at
+# http://hydra:4444/.well-known/jwks.json (in-network) or
+# http://localhost:4444/.well-known/jwks.json (host-side).
+#
+# Hydra warns against jwt access tokens for production
+# (config.json: "jwt is a bad idea") — fine for benchmarking.
+
+services:
+  hydra:
+    image: oryd/hydra:v26.2.0
+    container_name: mcp-bench-hydra
+    command: serve all --dev
+    networks:
+      bench:
+        aliases: [hydra]
+    ports:
+      - "4444:4444"     # public OIDC endpoints (token, jwks, discovery)
+      - "4445:4445"     # admin (client registration)
+    environment:
+      DSN: memory
+      URLS_SELF_ISSUER: http://hydra:4444
+      SECRETS_SYSTEM: bench-not-a-real-secret-bench-not-a-real-secret
+      STRATEGIES_ACCESS_TOKEN: jwt
+      OIDC_SUBJECT_IDENTIFIERS_SUPPORTED_TYPES: public
+      OIDC_SUBJECT_IDENTIFIERS_PAIRWISE_SALT: bench-not-a-real-salt
+      LOG_LEVEL: warn
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://127.0.0.1:4445/health/ready || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+networks:
+  bench:
+    name: mcp-bench
+    external: true

@@ -1,0 +1,32 @@
+# Lunar MCPX policy + auth config for the bench.
+# - API-key inbound auth (header `x-lunar-api-key`, value from AUTH_KEY env).
+# - Permission policy: default-allow, except a single tool blocked at the
+#   gateway. `block:` entries are *toolGroup names*, not raw tool names —
+#   the toolGroup is defined below.
+# Source for schema: packages/mcpx-server/src/model/config/permissions.ts.
+
+permissions:
+  default:
+    _type: default-allow
+    block:
+      - deny-validate-sql
+  consumers: {}
+  clientNames: {}
+
+# Block validate_sql at the gateway, regardless of args. The bench's
+# `rbac-write-denied` corpus case (DELETE via validate_sql) exercises this
+# row — when the gateway blocks the tool, the MCP handler throws and the
+# runner records it as an expected failure (PASS).
+toolGroups:
+  - name: deny-validate-sql
+    services:
+      db-mcp:
+        - validate_sql
+
+auth:
+  enabled: true
+  header: x-lunar-api-key
+
+toolExtensions:
+  services: {}
+targetServerAttributes: {}

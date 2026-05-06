@@ -1,0 +1,18 @@
+# Bun / Node — never commit deps. Lockfiles (bun.lock) ARE committed.
+node_modules/
+
+# Bench run outputs are runtime artifacts, not source.
+results/*/
+!results/.gitkeep
+
+# Obot stack runtime state (port-forward pid, captured mcp_id + token).
+gateways/obot/.obot-state/
+
+# Python detritus — kept in case any helper reaches for python again.
+__pycache__/
+*.pyc
+
+# Local-only / per-machine.
+.env
+.DS_Store
+.claude/
