@@ -33,6 +33,9 @@ is replayed through it. Results land in `results/<gateway>/<timestamp>/`.
 - **Mint** — `gateways/mint/README.md`. Closed-source, sales-gated.
 - **MCP Manager (Usercentrics)** — `gateways/mcp-manager/README.md`.
   Closed-source SaaS.
+- **Brutor (brutor.ai)** — `gateways/brutor/README.md`. Closed source;
+  trial bundle is runnable locally but the proprietary license blocks
+  publishing reproducible setup.
 
 ## Layout
 

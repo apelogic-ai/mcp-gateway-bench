@@ -194,6 +194,7 @@ working OIDC IdP.
 | **Composio** | Managed connector hub, not a self-hostable gateway. Different product category. | Treated as a separate "managed connector" bench. |
 | **Mint** | Closed-source, sales-gated; no public Docker image. | Mint publishes a self-hostable image with documented config. |
 | **MCP Manager** | Closed-source SaaS. | — |
+| **Brutor (brutor.ai)** | Closed source. Rust-based AI control plane with real MCP-gateway features (proxying, OAuth injection, virtual MCP servers, RBAC, audit). Trial bundle is runnable locally but proprietary license blocks public reproduction. Pattern A. Verified at code-config level 2026-05-11. | Brutor publishes a redistributable image, OR bench adds a "self-hostable trial" scope. |
 
 Per-vendor skip rationale (with code citations where applicable) is in
 each `gateways/<vendor>/README.md`.
