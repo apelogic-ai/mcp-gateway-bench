@@ -206,6 +206,6 @@ bench-obot-multi: ## Run multi-upstream against Obot — TWO passes, one per reg
 	     --label obot-multi-fake \
 	     --token $$TOKEN )
 
-# Optional per-vendor side-include — present only in local dev with
+# Optional per-vendor side-includes — present only in local dev with
 # closed-source vendor access. Never tracked in git.
--include Makefile.lens
+-include private/Makefile.*
