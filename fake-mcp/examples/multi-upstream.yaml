@@ -1,0 +1,45 @@
+# Fake-MCP config for the multi-upstream bench. Tools are deliberately
+# named so they DO NOT collide with db-mcp's surface — collision tests are
+# a separate corpus. Each tool here exercises one bench-specific dimension.
+listen:
+  port: 8080
+  path: /mcp
+
+# No auth at the fake — keeps the comparison axis pure (we're testing
+# gateway behavior, not auth-fronting). Some gateways will still front it
+# with their own inbound auth.
+
+tools:
+  # Latency floor — useful for measuring the gateway's own overhead.
+  # latency=0 + behavior=echo means upstream RTT ≈ 0 modulo IPC cost.
+  - name: noop
+    description: "zero-latency echo for measuring gateway overhead"
+    behavior: { kind: echo }
+
+  # Predictable slow upstream — used to verify the gateway forwards a
+  # delayed response correctly (no premature timeouts at low scales).
+  - name: slow
+    description: "200ms fixed-latency echo"
+    latency: { kind: fixed, ms: 200 }
+    behavior: { kind: echo }
+
+  # 30%-failure tool — exercises gateway error surfacing on an unreliable
+  # upstream. The bench expects a successful HTTP exchange that includes
+  # `isError: true` content; transport-level failure would be a regression.
+  - name: flaky
+    description: "errors 30% of the time with -32603"
+    behavior: { kind: fail, rate: 0.3, code: -32603, message: "simulated upstream failure" }
+
+  # 1MB response — exercises body framing on streamable-HTTP. Some
+  # gateways have hidden caps; the bench just checks the call succeeds
+  # and the response is non-empty.
+  - name: big
+    description: "1MB ASCII response"
+    behavior: { kind: fixed_text, bytes: 1048576 }
+
+  # 20 synthesized tools — pad the catalog so `tools/list` count is a
+  # meaningful cross-gateway signal (db-mcp has ~40 tools; combined ~64).
+  - pattern: "synth_{i}"
+    count: 20
+    description: "catalog padding"
+    behavior: { kind: echo }

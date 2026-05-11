@@ -23,7 +23,9 @@ services:
       # Inspect via: docker exec mcp-bench-lunar sh -c 'ls audit-logs && cat audit-logs/*.jsonl'
       LOG_LEVEL: info
     volumes:
-      - ./config:/config:ro
+      # Defaults to single-upstream config; bench-lunar-multi sets
+      # LUNAR_CONFIG_DIR=config-multi to swap in the two-server shape.
+      - ./${LUNAR_CONFIG_DIR:-config}:/config:ro
 
 networks:
   bench:

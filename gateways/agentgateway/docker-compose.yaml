@@ -11,7 +11,9 @@ services:
     ports:
       - "8081:3000"
     volumes:
-      - ./config.yaml:/etc/agentgateway/config.yaml:ro
+      # Defaults to single-upstream config; bench-agentgateway-multi sets
+      # AGENTGATEWAY_CONFIG=config-multi.yaml to swap in the two-target shape.
+      - ./${AGENTGATEWAY_CONFIG:-config.yaml}:/etc/agentgateway/config.yaml:ro
     command: ["--file", "/etc/agentgateway/config.yaml"]
     depends_on: []     # network coupling only — Hydra/upstream brought up by Makefile
 

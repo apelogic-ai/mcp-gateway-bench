@@ -16,7 +16,6 @@ is replayed through it. Results land in `results/<gateway>/<timestamp>/`.
    5/6 corpus pass (rbac-write-denied is the same signal as agentgateway:
    plain remote MCPServer has no per-tool deny without composite-runtime
    wrapping). Richest audit log of the three.
-
 ## Two patterns being compared
 
 - **Pattern A — 2025-03-26 era, own-AS, hardcoded providers:** Lunar, Obot,
@@ -47,7 +46,8 @@ gateways/_shared/  shared sidecars (Hydra OIDC issuer)
 corpus/          fixed list of MCP calls + expectations
 runner/          TS+Bun driver that replays the corpus and writes JSON results
 results/         raw outputs, one dir per gateway run
-docs/            bench-report.md (cross-gateway comparison + skip rationales)
+docs/            bench-summary.md (executive summary: pick-by-use-case, headline scorecard)
+                 bench-report.md (full report — 11-gap taxonomy, skip rationales)
 ```
 
 ## Usage

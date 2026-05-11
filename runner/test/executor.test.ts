@@ -136,6 +136,76 @@ describe("executeCase tools/call", () => {
     expect(seen).toEqual(["db-mcp__list_tables"]);
   });
 
+  test("server tag + serverPrefixes resolves the per-call prefix", async () => {
+    const c: Case = {
+      name: "x",
+      kind: "tools/call",
+      server: "fake-mcp",
+      tool: "noop",
+      args: {},
+      expect: { ok: true },
+    };
+    const seen: string[] = [];
+    const client = stub({
+      callTool: async (name) => {
+        seen.push(name);
+        return { content: [{ type: "text", text: "" }], isError: false };
+      },
+    });
+    const out = await executeCase(c, client, {
+      serverPrefixes: { "db-mcp": "db-mcp__", "fake-mcp": "fake-mcp__" },
+    });
+    expect(out.ok).toBe(true);
+    expect(seen).toEqual(["fake-mcp__noop"]);
+  });
+
+  test("serverPrefixes preferred over global toolPrefix when server tagged", async () => {
+    const c: Case = {
+      name: "x",
+      kind: "tools/call",
+      server: "fake-mcp",
+      tool: "noop",
+      args: {},
+      expect: { ok: true },
+    };
+    const seen: string[] = [];
+    const client = stub({
+      callTool: async (name) => {
+        seen.push(name);
+        return { content: [{ type: "text", text: "" }], isError: false };
+      },
+    });
+    const out = await executeCase(c, client, {
+      toolPrefix: "global_",
+      serverPrefixes: { "fake-mcp": "fake-mcp__" },
+    });
+    expect(out.ok).toBe(true);
+    expect(seen).toEqual(["fake-mcp__noop"]);
+  });
+
+  test("global toolPrefix used when case has no server tag", async () => {
+    const c: Case = {
+      name: "x",
+      kind: "tools/call",
+      tool: "list_tables",
+      args: {},
+      expect: { ok: true },
+    };
+    const seen: string[] = [];
+    const client = stub({
+      callTool: async (name) => {
+        seen.push(name);
+        return { content: [{ type: "text", text: "" }], isError: false };
+      },
+    });
+    const out = await executeCase(c, client, {
+      toolPrefix: "db-mcp__",
+      serverPrefixes: { "fake-mcp": "fake-mcp__" },
+    });
+    expect(out.ok).toBe(true);
+    expect(seen).toEqual(["db-mcp__list_tables"]);
+  });
+
   test("captures error when transport throws and we expected ok", async () => {
     const c: Case = {
       name: "x",

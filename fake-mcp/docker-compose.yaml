@@ -19,7 +19,10 @@ services:
     environment:
       CONFIG_PATH: /etc/fake-mcp/config.yaml
     volumes:
-      - ./examples/sample.yaml:/etc/fake-mcp/config.yaml:ro
+      # Default to the multi-upstream bench config (no auth — gateways add
+      # their own inbound auth in front of fake). Override with
+      # FAKE_MCP_CONFIG=examples/sample.yaml to test auth-fronting.
+      - ./${FAKE_MCP_CONFIG:-examples/multi-upstream.yaml}:/etc/fake-mcp/config.yaml:ro
 
 networks:
   bench:

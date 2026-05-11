@@ -59,6 +59,33 @@ describe("parseCorpus", () => {
     expect(() => parseCorpus("[]")).toThrow();
   });
 
+  test("optional server tag on a tools/call case", () => {
+    const yaml = `
+- name: fake-noop
+  kind: tools/call
+  server: fake-mcp
+  tool: noop
+  expect: { ok: true }
+`;
+    const cases = parseCorpus(yaml);
+    const c = cases[0];
+    if (!c || c.kind !== "tools/call") throw new Error("expected tools/call");
+    expect(c.server).toBe("fake-mcp");
+  });
+
+  test("server tag absent → server is undefined", () => {
+    const yaml = `
+- name: anon
+  kind: tools/call
+  tool: list_tables
+  expect: { ok: true }
+`;
+    const cases = parseCorpus(yaml);
+    const c = cases[0];
+    if (!c || c.kind !== "tools/call") throw new Error("expected tools/call");
+    expect(c.server).toBeUndefined();
+  });
+
   test("rejects duplicate case names", () => {
     const yaml = `
 - name: dup

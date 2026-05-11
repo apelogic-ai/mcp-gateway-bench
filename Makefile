@@ -6,6 +6,7 @@ SHELL := /bin/bash
         bench-lunar up-lunar down-lunar \
         bench-obot up-obot down-obot \
         up-fake down-fake fake-test fake-build \
+        bench-agentgateway-multi bench-lunar-multi bench-obot-multi \
         runner-install runner-test
 
 UPSTREAM_COMPOSE     := docker compose -f upstream/docker-compose.yaml
@@ -87,6 +88,22 @@ bench-agentgateway: up-upstream up-agentgateway ## Run corpus through agentgatew
 	    --label agentgateway \
 	    --token $$TOKEN
 
+bench-agentgateway-multi: up-upstream up-fake ## Run multi-upstream corpus (db-mcp + fake-mcp) through agentgateway
+	@$(UPSTREAM_COMPOSE) restart >/dev/null
+	@$(FAKE_COMPOSE)     restart >/dev/null
+	AGENTGATEWAY_CONFIG=config-multi.yaml $(AGENTGATEWAY_COMPOSE) up -d --force-recreate
+	@sleep 3
+	@mkdir -p results/agentgateway-multi/$(TS)
+	@$(MAKE) up-hydra >/dev/null
+	@TOKEN=$$(gateways/_shared/mint-token.sh) ; \
+	  cd runner && bun run src/main.ts \
+	    --gateway-url http://localhost:8081/mcp \
+	    --corpus ../corpus/multi.yaml \
+	    --out ../results/agentgateway-multi/$(TS)/results.json \
+	    --label agentgateway-multi \
+	    --token $$TOKEN \
+	    --server-prefixes "db-mcp=db-mcp_,fake-mcp=fake-mcp_"
+
 # --- Lunar (Pattern A: own-AS / API-key inbound) ---------------------------
 LUNAR_API_KEY ?= bench-lunar-key-not-for-prod
 
@@ -118,6 +135,29 @@ bench-lunar: up-upstream up-lunar ## Run corpus through Lunar MCPX (API-key auth
 	  --api-key $(LUNAR_API_KEY) \
 	  --tool-prefix db-mcp__
 
+bench-lunar-multi: up-upstream up-fake ## Run multi-upstream corpus (db-mcp + fake-mcp) through Lunar
+	@$(UPSTREAM_COMPOSE) restart >/dev/null
+	@$(FAKE_COMPOSE)     restart >/dev/null
+	LUNAR_CONFIG_DIR=config-multi $(LUNAR_COMPOSE) up -d --force-recreate
+	@echo "waiting for Lunar (multi) readiness..."
+	@for i in $$(seq 1 30); do \
+	  code=$$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8082/mcp \
+	    -H 'content-type: application/json' \
+	    -H 'accept: application/json, text/event-stream' \
+	    -H 'x-lunar-api-key: $(LUNAR_API_KEY)' \
+	    -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"wait","version":"0"},"capabilities":{}}}' || echo 000); \
+	  if [ "$$code" = "200" ]; then break; fi; sleep 1; \
+	done
+	@mkdir -p results/lunar-multi/$(TS)
+	cd runner && bun run src/main.ts \
+	  --gateway-url http://localhost:8082/mcp \
+	  --corpus ../corpus/multi.yaml \
+	  --out ../results/lunar-multi/$(TS)/results.json \
+	  --label lunar-multi \
+	  --api-key-header x-lunar-api-key \
+	  --api-key $(LUNAR_API_KEY) \
+	  --server-prefixes "db-mcp=db-mcp__,fake-mcp=fake-mcp__"
+
 # --- Obot (Pattern A: K8s-only, embedded DB, no-auth dev mode) -------------
 # Obot is K8s-only — no docker-compose path. The shared mcp-bench docker
 # network is irrelevant here; db-mcp is built locally, loaded into kind, and
@@ -142,3 +182,30 @@ bench-obot: ## Run corpus through Obot (assumes db-mcp upstream image already bu
 	    --out ../results/obot/$(TS)/results.json \
 	    --label obot \
 	    --token $$TOKEN
+
+bench-obot-multi: ## Run multi-upstream against Obot — TWO passes, one per registered MCPServer
+	@$(UPSTREAM_COMPOSE) build
+	@$(FAKE_COMPOSE) build
+	@WITH_FAKE=1 bash gateways/obot/up.sh
+	@mkdir -p results/obot-multi/$(TS)
+	@URL_DB=$$(cat gateways/obot/.obot-state/mcp-url) ; \
+	 URL_FAKE=$$(cat gateways/obot/.obot-state/mcp-url-fake) ; \
+	 TOKEN=$$(cat gateways/obot/.obot-state/token) ; \
+	 echo "obot db-mcp:  $$URL_DB" ; \
+	 echo "obot fake:    $$URL_FAKE" ; \
+	 ( cd runner && bun run src/main.ts \
+	     --gateway-url $$URL_DB \
+	     --corpus ../corpus/baseline.yaml \
+	     --out ../results/obot-multi/$(TS)/db-results.json \
+	     --label obot-multi-db \
+	     --token $$TOKEN ) ; \
+	 ( cd runner && bun run src/main.ts \
+	     --gateway-url $$URL_FAKE \
+	     --corpus ../corpus/multi-fake-only.yaml \
+	     --out ../results/obot-multi/$(TS)/fake-results.json \
+	     --label obot-multi-fake \
+	     --token $$TOKEN )
+
+# Optional per-vendor side-include — present only in local dev with
+# closed-source vendor access. Never tracked in git.
+-include Makefile.lens

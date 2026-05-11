@@ -16,3 +16,11 @@ __pycache__/
 .env
 .DS_Store
 .claude/
+
+# Closed-source vendor work kept on disk but not published. The main
+# Makefile -include's Makefile.lens (silent if absent), so public clones
+# don't see the targets while local dev keeps them.
+gateways/lens/
+docs/bench-report-with-lens.md
+results/lens/
+Makefile.lens

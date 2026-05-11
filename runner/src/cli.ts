@@ -7,6 +7,7 @@ export type Config = {
   apiKeyHeader?: string;
   apiKey?: string;
   toolPrefix?: string;
+  serverPrefixes?: Record<string, string>;
 };
 
 const REQUIRED = ["--gateway-url", "--corpus", "--out", "--label"] as const;
@@ -16,7 +17,25 @@ const KNOWN = new Set([
   "--api-key-header",
   "--api-key",
   "--tool-prefix",
+  "--server-prefixes",
 ]);
+
+function parseServerPrefixes(raw: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq < 0) {
+      throw new Error(`--server-prefixes: missing '=' in entry: ${trimmed}`);
+    }
+    const k = trimmed.slice(0, eq).trim();
+    const v = trimmed.slice(eq + 1);
+    if (!k) throw new Error(`--server-prefixes: empty server name in entry: ${trimmed}`);
+    out[k] = v;
+  }
+  return out;
+}
 
 export function parseArgs(argv: string[], env: Record<string, string | undefined> = {}): Config {
   const map = new Map<string, string>();
@@ -56,5 +75,8 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     ...(apiKeyHeader ? { apiKeyHeader } : {}),
     ...(apiKey ? { apiKey } : {}),
     ...(map.has("--tool-prefix") ? { toolPrefix: map.get("--tool-prefix")! } : {}),
+    ...(map.has("--server-prefixes")
+      ? { serverPrefixes: parseServerPrefixes(map.get("--server-prefixes")!) }
+      : {}),
   };
 }

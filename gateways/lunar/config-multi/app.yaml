@@ -1,0 +1,26 @@
+# Lunar MCPX multi-upstream policy + auth.
+# Same single-tenant API-key auth as the single-upstream config; the
+# permission policy gains a second toolGroup so we can verify per-server
+# scoping (block lives on `db-mcp.validate_sql`; fake-mcp tools are all
+# allowed). Lunar's tool surface to the client is `<server>__<tool>`.
+permissions:
+  default:
+    _type: default-allow
+    block:
+      - deny-validate-sql
+  consumers: {}
+  clientNames: {}
+
+toolGroups:
+  - name: deny-validate-sql
+    services:
+      db-mcp:
+        - validate_sql
+
+auth:
+  enabled: true
+  header: x-lunar-api-key
+
+toolExtensions:
+  services: {}
+targetServerAttributes: {}

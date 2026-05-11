@@ -17,9 +17,12 @@ mkdir -p "$STATE_DIR"
 
 CLUSTER=${CLUSTER:-mcp-bench-obot}
 UPSTREAM_IMAGE=${UPSTREAM_IMAGE:-mcp-gateway-bench/upstream:latest}
+FAKE_IMAGE=${FAKE_IMAGE:-mcp-gateway-bench/fake-mcp:latest}
 OBOT_VERSION=${OBOT_VERSION:-v0.20.3}
 OBOT_REPO_DIR=${OBOT_REPO_DIR:-/tmp/obot-bench-${OBOT_VERSION}}
 PORT_FORWARD_HOST_PORT=${PORT_FORWARD_HOST_PORT:-8084}
+# Set WITH_FAKE=1 to also load + register the fake-mcp upstream (multi run).
+WITH_FAKE=${WITH_FAKE:-}
 
 log() { printf '%s\n' "==> $*" >&2; }
 
@@ -44,6 +47,19 @@ fi
 log "applying db-mcp manifests"
 kubectl apply -f "$HERE/manifests/db-mcp.yaml" >&2
 kubectl -n bench rollout status deployment/db-mcp --timeout=120s >&2
+
+# 3b. fake-mcp deployment (multi-upstream mode only).
+if [ -n "$WITH_FAKE" ]; then
+  if docker exec "${CLUSTER}-control-plane" crictl images 2>/dev/null | grep -q "$(echo "$FAKE_IMAGE" | cut -d: -f1)"; then
+    log "fake-mcp image already present in cluster"
+  else
+    log "loading $FAKE_IMAGE into kind"
+    kind load docker-image "$FAKE_IMAGE" --name "$CLUSTER" >&2
+  fi
+  log "applying fake-mcp manifests"
+  kubectl apply -f "$HERE/manifests/fake-mcp.yaml" >&2
+  kubectl -n bench rollout status deployment/fake-mcp --timeout=120s >&2
+fi
 
 # 4. Obot
 if [ ! -d "$OBOT_REPO_DIR/.git" ]; then
@@ -108,7 +124,33 @@ mcp_id=$(printf '%s' "$resp" | jq -r '.id // empty')
 
 mcp_url="http://localhost:${PORT_FORWARD_HOST_PORT}/mcp-connect/${mcp_id}"
 printf '%s\n' "$mcp_url" > "$STATE_DIR/mcp-url"
-log "MCP endpoint: $mcp_url"
+log "db-mcp endpoint: $mcp_url"
+
+# 6b. Register fake-mcp upstream (multi-upstream mode only).
+# Obot doesn't multiplex distinct remote MCPServers under one
+# /mcp-connect/<id> path — each server gets its own id and URL. The
+# multi-upstream bench therefore runs two separate corpus passes.
+if [ -n "$WITH_FAKE" ]; then
+  log "registering fake-mcp upstream with Obot"
+  resp_fake=$(curl -fsS -X POST "http://localhost:${PORT_FORWARD_HOST_PORT}/api/mcp-servers" \
+    -H 'content-type: application/json' \
+    -d '{
+      "manifest": {
+        "name": "fake-mcp",
+        "description": "Programmable fake upstream for the bench",
+        "runtime": "remote",
+        "remoteConfig": {
+          "url": "http://fake-mcp.bench.svc.cluster.local:8080/mcp"
+        }
+      },
+      "alias": "fake-mcp"
+    }')
+  fake_id=$(printf '%s' "$resp_fake" | jq -r '.id // empty')
+  [ -n "$fake_id" ] || { log "fake-mcp registration failed: $resp_fake"; exit 1; }
+  fake_url="http://localhost:${PORT_FORWARD_HOST_PORT}/mcp-connect/${fake_id}"
+  printf '%s\n' "$fake_url" > "$STATE_DIR/mcp-url-fake"
+  log "fake-mcp endpoint: $fake_url"
+fi
 
 # 7. Mint an API key.
 # Even in OBOT_SERVER_ENABLE_AUTHENTICATION=false mode, the /mcp-connect/*

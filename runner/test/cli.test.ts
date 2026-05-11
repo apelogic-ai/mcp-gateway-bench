@@ -86,6 +86,40 @@ describe("parseArgs", () => {
     ).toThrow(/--api-key-header/);
   });
 
+  test("--server-prefixes parses key=value pairs", () => {
+    const cfg = parseArgs([
+      "--gateway-url", "u",
+      "--corpus", "c",
+      "--out", "o",
+      "--label", "l",
+      "--server-prefixes", "db-mcp=db-mcp__,fake-mcp=fake-mcp__",
+    ]);
+    expect(cfg.serverPrefixes).toEqual({ "db-mcp": "db-mcp__", "fake-mcp": "fake-mcp__" });
+  });
+
+  test("--server-prefixes with empty value is allowed (server with no prefix)", () => {
+    const cfg = parseArgs([
+      "--gateway-url", "u",
+      "--corpus", "c",
+      "--out", "o",
+      "--label", "l",
+      "--server-prefixes", "db-mcp=,fake-mcp=fake_",
+    ]);
+    expect(cfg.serverPrefixes).toEqual({ "db-mcp": "", "fake-mcp": "fake_" });
+  });
+
+  test("--server-prefixes rejects malformed entries", () => {
+    expect(() =>
+      parseArgs([
+        "--gateway-url", "u",
+        "--corpus", "c",
+        "--out", "o",
+        "--label", "l",
+        "--server-prefixes", "noequalsign",
+      ]),
+    ).toThrow(/server-prefixes/);
+  });
+
   test("--tool-prefix sets toolPrefix", () => {
     const cfg = parseArgs([
       "--gateway-url", "u",

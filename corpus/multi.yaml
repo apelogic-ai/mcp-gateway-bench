@@ -1,0 +1,122 @@
+# Multi-upstream corpus. Exercises behavior that only becomes meaningful
+# with TWO upstreams behind a single gateway: catalog merging, cross-server
+# fan-out, and per-upstream characteristics that would be invisible with
+# db-mcp alone.
+#
+# Conventions:
+#   - `server: db-mcp`   → tool lives on the db-mcp upstream
+#   - `server: fake-mcp` → tool lives on the programmable fake
+#
+# The runner resolves per-server tool prefixes via `--server-prefixes`.
+# Gateways that pass tool names through unchanged (agentgateway, Obot)
+# pass an empty prefix for both. Lunar prefixes upstream tools as
+# `<server>__<tool>` so the prefix map carries the actual prefixes.
+
+# --- Discovery: combined catalog should contain BOTH upstreams' tools ----
+# db-mcp registers ~40 tools; fake registers 24 (4 named + 20 synth).
+# A passthrough multiplexing gateway should expose all of them. minTools
+# is set conservatively to 50 — well below the actual ~64 — so this
+# tolerates a few unexposed admin tools.
+- name: list-tools-combined
+  kind: tools/list
+  expect:
+    ok: true
+    minTools: 50
+
+# --- db-mcp read path (the existing baseline cases) ----------------------
+- name: db-protocol
+  kind: tools/call
+  server: db-mcp
+  tool: protocol
+  args: { connection: playground }
+  expect: { ok: true }
+
+- name: db-list-tables
+  kind: tools/call
+  server: db-mcp
+  tool: list_tables
+  args: { connection: playground }
+  expect: { ok: true, contains: Track }
+
+- name: db-sample-track
+  kind: tools/call
+  server: db-mcp
+  tool: sample_table
+  args: { connection: playground, table_name: Track, limit: 3 }
+  expect: { ok: true, contains: TrackId }
+
+# --- fake-mcp behaviors: each one tests a different gateway dimension ----
+
+# Overhead probe: 0ms upstream + tiny payload → time spent is gateway IO.
+- name: fake-noop
+  kind: tools/call
+  server: fake-mcp
+  tool: noop
+  args: { probe: overhead }
+  expect: { ok: true, contains: overhead }
+
+# Slow upstream: 200ms inside fake. Bench should see ≥200ms total without
+# any client-side timeout. Just checks the call lands.
+- name: fake-slow
+  kind: tools/call
+  server: fake-mcp
+  tool: slow
+  args: { probe: slow }
+  expect: { ok: true, contains: slow }
+
+# Large payload: 1MB response. Lets us flush body-framing assumptions.
+# `contains` is just a heuristic — fixed_text returns ASCII filler `xxx…`.
+- name: fake-big-1mb
+  kind: tools/call
+  server: fake-mcp
+  tool: big
+  args: {}
+  expect: { ok: true, contains: x }
+
+# Always-fail probe is in flaky's family; here we use a 100% rate via a
+# named-tool override would require a different fake config. Instead we
+# rely on `flaky` (30%) and accept that the case may pass OR isError-fail
+# depending on the RNG. The bench records *which* it was.
+# Note: `expect.ok: true` here means "tool ran without a transport error";
+# if the RNG fires the failure path, the result has `isError: true` and
+# the bench records ok=false — that IS the "fake injected a failure"
+# signal we want to capture. Across many runs the empirical fail rate
+# should hover near 30%.
+- name: fake-flaky
+  kind: tools/call
+  server: fake-mcp
+  tool: flaky
+  args: {}
+  expect: { ok: true }
+
+# --- Cross-upstream fan-out within a single MCP session -----------------
+# Both upstreams reachable via the same gateway connection. The point is
+# session continuity: the SDK initializes once, dispatches alternating
+# calls across the two upstreams, and gets correct routing on each.
+- name: cross-1-db
+  kind: tools/call
+  server: db-mcp
+  tool: list_tables
+  args: { connection: playground }
+  expect: { ok: true }
+
+- name: cross-2-fake
+  kind: tools/call
+  server: fake-mcp
+  tool: noop
+  args: { from: cross }
+  expect: { ok: true }
+
+- name: cross-3-db
+  kind: tools/call
+  server: db-mcp
+  tool: protocol
+  args: { connection: playground }
+  expect: { ok: true }
+
+- name: cross-4-fake
+  kind: tools/call
+  server: fake-mcp
+  tool: noop
+  args: { from: cross }
+  expect: { ok: true }

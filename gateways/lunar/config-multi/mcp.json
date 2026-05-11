@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "db-mcp": {
+      "type": "streamable-http",
+      "url": "http://db-mcp:8080/mcp"
+    },
+    "fake-mcp": {
+      "type": "streamable-http",
+      "url": "http://fake-mcp:8080/mcp"
+    }
+  }
+}

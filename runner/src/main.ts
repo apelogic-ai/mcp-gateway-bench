@@ -25,7 +25,10 @@ async function run(): Promise<number> {
   const outcomes: CaseOutcome[] = [];
   try {
     for (const c of cases) {
-      const outcome = await executeCase(c, client, { toolPrefix: cfg.toolPrefix });
+      const outcome = await executeCase(c, client, {
+        toolPrefix: cfg.toolPrefix,
+        serverPrefixes: cfg.serverPrefixes,
+      });
       outcomes.push(outcome);
       const tag = outcome.ok ? "PASS" : "FAIL";
       const err = outcome.error ? ` (${outcome.error})` : "";

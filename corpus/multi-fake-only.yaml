@@ -1,0 +1,34 @@
+# Fake-only corpus — used when the gateway exposes the fake on its own
+# isolated endpoint (e.g. Obot, where each MCPServer has a distinct
+# /mcp-connect/<id> path). No `server:` tags or prefixes — the connection
+# IS the fake. Same dimensions as the fake half of `multi.yaml`.
+
+- name: fake-list-tools
+  kind: tools/list
+  expect:
+    ok: true
+    minTools: 24      # 4 named (noop, slow, flaky, big) + 20 synth_*
+
+- name: fake-noop
+  kind: tools/call
+  tool: noop
+  args: { probe: overhead }
+  expect: { ok: true, contains: overhead }
+
+- name: fake-slow
+  kind: tools/call
+  tool: slow
+  args: { probe: slow }
+  expect: { ok: true, contains: slow }
+
+- name: fake-big-1mb
+  kind: tools/call
+  tool: big
+  args: {}
+  expect: { ok: true, contains: x }
+
+- name: fake-flaky
+  kind: tools/call
+  tool: flaky
+  args: {}
+  expect: { ok: true }

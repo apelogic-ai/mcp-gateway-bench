@@ -1,0 +1,90 @@
+# fake-mcp upstream inside the kind cluster, in the `bench` namespace.
+# Image is built locally and loaded into kind via
+# `kind load docker-image mcp-gateway-bench/fake-mcp:latest --name mcp-bench-obot`.
+# Config is shipped via a ConfigMap mounted at /etc/fake-mcp/config.yaml.
+#
+# Note: Obot doesn't multiplex distinct upstreams under one /mcp-connect
+# endpoint without a `composite` runtime — each MCPServer has its own
+# /mcp-connect/<id> path. So `bench-obot-multi` runs two passes (one per
+# endpoint) rather than one merged-catalog pass like agentgateway/Lunar.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fake-mcp-config
+  namespace: bench
+data:
+  config.yaml: |
+    listen:
+      port: 8080
+      path: /mcp
+    tools:
+      - name: noop
+        behavior: { kind: echo }
+      - name: slow
+        latency: { kind: fixed, ms: 200 }
+        behavior: { kind: echo }
+      - name: flaky
+        behavior: { kind: fail, rate: 0.3, code: -32603, message: "simulated upstream failure" }
+      - name: big
+        behavior: { kind: fixed_text, bytes: 1048576 }
+      - pattern: "synth_{i}"
+        count: 20
+        behavior: { kind: echo }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-mcp
+  namespace: bench
+  labels:
+    app: fake-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-mcp
+  template:
+    metadata:
+      labels:
+        app: fake-mcp
+    spec:
+      containers:
+        - name: fake-mcp
+          image: mcp-gateway-bench/fake-mcp:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+              name: mcp
+          env:
+            - name: CONFIG_PATH
+              value: /etc/fake-mcp/config.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /etc/fake-mcp
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 2
+            failureThreshold: 15
+      volumes:
+        - name: config
+          configMap:
+            name: fake-mcp-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-mcp
+  namespace: bench
+spec:
+  selector:
+    app: fake-mcp
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: mcp

@@ -1,0 +1,39 @@
+# agentgateway multi-upstream profile.
+# Same listener as `config.yaml`, but the MCP backend lists TWO targets:
+# `db-mcp` and `fake-mcp`. agentgateway multiplexes their tool surfaces
+# under one /mcp endpoint — `tools/list` returns the union.
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+binds:
+  - port: 3000
+    listeners:
+      - routes:
+          - matches:
+              - path:
+                  exact: /mcp
+              - path:
+                  exact: /.well-known/oauth-protected-resource/mcp
+            policies:
+              cors:
+                allowOrigins: ["*"]
+                allowHeaders: [mcp-protocol-version, content-type, authorization]
+                exposeHeaders: ["Mcp-Session-Id"]
+              mcpAuthentication:
+                mode: strict
+                issuer: http://hydra:4444
+                audiences:
+                  - http://agentgateway:3000/mcp
+                jwks:
+                  url: http://hydra:4444/.well-known/jwks.json
+                resourceMetadata:
+                  resource: http://agentgateway:3000/mcp
+                  scopesSupported: [read:all]
+                  bearerMethodsSupported: [header]
+            backends:
+              - mcp:
+                  targets:
+                    - name: db-mcp
+                      mcp:
+                        host: http://db-mcp:8080/mcp
+                    - name: fake-mcp
+                      mcp:
+                        host: http://fake-mcp:8080/mcp

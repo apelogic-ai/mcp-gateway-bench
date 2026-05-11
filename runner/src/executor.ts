@@ -12,7 +12,16 @@ export interface MCPClient {
 
 export type ExecuteOptions = {
   toolPrefix?: string;
+  serverPrefixes?: Record<string, string>;
 };
+
+function resolvePrefix(c: Case, opts: ExecuteOptions): string {
+  if (c.kind === "tools/call" && c.server && opts.serverPrefixes) {
+    const p = opts.serverPrefixes[c.server];
+    if (p !== undefined) return p;
+  }
+  return opts.toolPrefix ?? "";
+}
 
 export async function executeCase(
   c: Case,
@@ -40,7 +49,7 @@ export async function executeCase(
       return finish(true);
     }
 
-    const toolName = (opts.toolPrefix ?? "") + c.tool;
+    const toolName = resolvePrefix(c, opts) + c.tool;
     const result = await client.callTool(toolName, c.args);
     if (result.isError) {
       const msg = result.content.map((p) => p.text ?? "").join("").trim() || "tool reported isError";

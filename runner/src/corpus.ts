@@ -21,6 +21,7 @@ const toolsCallCase = z
   .object({
     name: z.string().min(1),
     kind: z.literal("tools/call"),
+    server: z.string().min(1).optional(),
     tool: z.string().min(1),
     args: z.record(z.unknown()).default({}),
     expect: expectSchema,
