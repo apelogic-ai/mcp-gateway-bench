@@ -151,3 +151,19 @@ skip rationale was confirmed by inspecting the trial bundle's
 marketing. If anything in this README is contradicted by Brutor's
 actual behavior at runtime, the README is wrong and should be
 updated.
+
+## Private bench attempt (2026-05-11)
+
+A local bench run was attempted against the trial bundle. The stack
+boots cleanly, the management REST API works (login → register
+upstream → create server-config → bind to group → issue API key), and
+the LLM proxy responds correctly. **The MCP proxy round-trip wasn't
+completed**: the per-server proxy URL convention
+(`/v1/proxy/mcp/{server_id}/...`) returned `405 Method Not Allowed`
+across the URL shapes the architecture doc describes. Determining the
+working shape requires either intercepting Brutor's own Portal UI when
+it calls a registered MCP server, or asking Brutor support.
+
+The bench's "same corpus, comparable numbers" invariant means we can't
+publish Brutor numbers from a half-working integration. State is held
+on disk for a follow-up.
